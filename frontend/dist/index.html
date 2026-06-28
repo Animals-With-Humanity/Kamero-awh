@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kamero — Find your photos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/tokens.css">
+<style>
+  .hero {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .grain-strip {
+    position: absolute;
+    inset: 0;
+    background-image:
+      radial-gradient(circle at 20% 30%, rgba(232,84,44,0.07), transparent 40%),
+      radial-gradient(circle at 80% 70%, rgba(232,84,44,0.05), transparent 40%);
+    pointer-events: none;
+  }
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: var(--space-4);
+  }
+  .hero h1 {
+    font-size: clamp(2.6rem, 7vw, 5rem);
+    line-height: 0.98;
+    max-width: 800px;
+  }
+  .hero p.sub {
+    color: var(--stone-light);
+    font-size: 1.1rem;
+    max-width: 480px;
+    margin: var(--space-5) 0 var(--space-7);
+  }
+  .actions {
+    display: flex;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .find-form {
+    display: flex;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+  }
+  .find-form input {
+    width: 220px;
+  }
+  .footer-note {
+    position: absolute;
+    bottom: var(--space-5);
+    color: var(--stone);
+    font-size: 12.5px;
+    font-family: var(--font-mono);
+  }
+</style>
+</head>
+<body>
+  <div class="hero">
+    <div class="grain-strip" aria-hidden="true"></div>
+    <div class="eyebrow">self-hosted · face search</div>
+    <h1>Every face,<br>already sorted.</h1>
+    <p class="sub">Upload the event. Guests scan, take a selfie, and the photos that have them in it develop right in front of them.</p>
+    <div class="actions">
+      <a href="/admin" class="btn btn-primary">Open admin</a>
+    </div>
+    <form class="find-form" id="goToEvent">
+      <input type="text" id="eventSlug" placeholder="event-slug-abc123" aria-label="Event code">
+      <button class="btn btn-ghost" type="submit">Find my photos</button>
+    </form>
+  </div>
+  <div class="footer-note">kamero · running locally</div>
+
+<script>
+document.getElementById('goToEvent').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const slug = document.getElementById('eventSlug').value.trim();
+  if (slug) window.location.href = `/guest/${slug}`;
+});
+</script>
+</body>
+</html>

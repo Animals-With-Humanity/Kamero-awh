@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Find your photos — Kamero</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/tokens.css">
+<style>
+  .gtopbar { padding: var(--space-5) 0; text-align: center; }
+  .gtopbar .eyebrow { font-family: var(--font-mono); font-size: 11.5px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
+  .gtopbar h1 { font-size: clamp(1.8rem, 5vw, 2.6rem); margin-top: var(--space-2); }
+
+  .capture-stage {
+    max-width: 420px;
+    margin: var(--space-6) auto;
+    text-align: center;
+  }
+  .capture-circle {
+    width: 220px; height: 220px;
+    border-radius: 50%;
+    border: 2px dashed var(--line);
+    margin: 0 auto var(--space-5);
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+    position: relative;
+    background: var(--surface);
+  }
+  .capture-circle video, .capture-circle img {
+    width: 100%; height: 100%; object-fit: cover;
+  }
+  .capture-circle .placeholder-icon { font-size: 2.5rem; color: var(--stone); }
+
+  .capture-actions { display: flex; flex-direction: column; gap: var(--space-3); align-items: center; }
+  input[type="file"] { display: none; }
+
+  .status-line {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--stone-light);
+    margin-top: var(--space-4);
+    min-height: 1.2em;
+  }
+  .status-line.error { color: var(--accent); }
+
+  #resultsSection { display: none; padding: var(--space-6) 0 var(--space-8); }
+  .results-header { text-align: center; margin-bottom: var(--space-6); }
+  .results-header .count { font-family: var(--font-mono); color: var(--accent); }
+
+  .proof-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: var(--space-3);
+  }
+  .proof {
+    aspect-ratio: 1;
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    position: relative;
+    cursor: pointer;
+    background: var(--surface-raised);
+    opacity: 0;
+    filter: brightness(0.3) contrast(1.4) saturate(0.3);
+    animation: develop 0.9s ease forwards;
+  }
+  .proof img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  @keyframes develop {
+    0% { opacity: 0; filter: brightness(0.2) contrast(1.6) saturate(0); }
+    60% { opacity: 1; filter: brightness(0.7) contrast(1.2) saturate(0.6); }
+    100% { opacity: 1; filter: brightness(1) contrast(1) saturate(1); }
+  }
+  .proof .sim-badge {
+    position: absolute; top: 6px; right: 6px;
+    background: rgba(22,19,18,0.8);
+    font-family: var(--font-mono); font-size: 10px;
+    padding: 2px 6px; border-radius: 4px; color: var(--stone-light);
+  }
+
+  /* Lightbox */
+  #lightbox {
+    position: fixed; inset: 0; background: rgba(10,9,8,0.92);
+    display: none; align-items: center; justify-content: center;
+    flex-direction: column; gap: var(--space-4); z-index: 100;
+  }
+  #lightbox img { max-width: 90vw; max-height: 78vh; border-radius: var(--radius-md); }
+  #lightbox .lightbox-actions { display: flex; gap: var(--space-3); }
+  #lightbox .close-btn { position: absolute; top: var(--space-5); right: var(--space-5); background:none; border:none; color: var(--paper); font-size: 1.8rem; cursor: pointer; }
+
+  .empty-results { text-align: center; color: var(--stone); padding: var(--space-7) 0; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="gtopbar">
+    <div class="eyebrow">kamero</div>
+    <h1 id="eventTitle">Loading event…</h1>
+  </div>
+
+  <div class="capture-stage" id="captureStage">
+    <div class="capture-circle" id="captureCircle">
+      <span class="placeholder-icon">◎</span>
+    </div>
+    <div class="capture-actions">
+      <button class="btn btn-primary" id="takePhotoBtn">Take a selfie</button>
+      <button class="btn btn-ghost" id="uploadPhotoBtn">Upload a photo instead</button>
+      <input type="file" id="fileInput" accept="image/*">
+    </div>
+    <div class="status-line" id="statusLine"></div>
+  </div>
+</div>
+
+<div id="resultsSection" class="container">
+  <div class="results-header">
+    <h2>We found <span class="count" id="matchCount">0</span> photo<span id="matchPlural">s</span> of you</h2>
+  </div>
+  <div class="proof-grid" id="proofGrid"></div>
+  <div class="empty-results" id="emptyResults" style="display:none;">
+    No matches found — try another selfie with good lighting and facing the camera.
+  </div>
+  <div style="text-align:center; margin-top: var(--space-6);">
+    <button class="btn btn-ghost" id="tryAgainBtn">Try a different photo</button>
+  </div>
+</div>
+
+<div id="lightbox">
+  <button class="close-btn" id="closeLightbox">&times;</button>
+  <img id="lightboxImg" src="" alt="">
+  <div class="lightbox-actions">
+    <a class="btn btn-primary" id="downloadBtn" download>Download</a>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script>
+const slug = window.location.pathname.split('/guest/')[1]?.replace(/\/$/, '');
+let stream = null;
+// Store matches so lightbox can access full URLs
+let currentMatches = [];
+
+async function init() {
+  if (!slug) { document.getElementById('eventTitle').textContent = 'Event not found'; return; }
+  try {
+    const event = await Kamero.guestGetEvent(slug);
+    document.getElementById('eventTitle').textContent = event.name;
+    document.title = `${event.name} — Kamero`;
+  } catch (e) {
+    document.getElementById('eventTitle').textContent = 'Event not found';
+  }
+}
+
+const captureCircle = document.getElementById('captureCircle');
+const statusLine = document.getElementById('statusLine');
+
+document.getElementById('takePhotoBtn').addEventListener('click', async () => {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+    captureCircle.innerHTML = '<video autoplay playsinline></video>';
+    const video = captureCircle.querySelector('video');
+    video.srcObject = stream;
+    const btn = document.getElementById('takePhotoBtn');
+    btn.textContent = 'Capture';
+    btn.onclick = capturePhoto;
+  } catch (e) {
+    statusLine.textContent = 'Camera not available — try uploading a photo instead.';
+    statusLine.classList.add('error');
+  }
+});
+
+function capturePhoto() {
+  const video = captureCircle.querySelector('video');
+  const canvas = document.createElement('canvas');
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+  stream.getTracks().forEach(t => t.stop());
+  canvas.toBlob((blob) => {
+    const url = URL.createObjectURL(blob);
+    captureCircle.innerHTML = `<img src="${url}" alt="Your selfie">`;
+    submitSelfie(blob);
+  }, 'image/jpeg', 0.9);
+}
+
+document.getElementById('uploadPhotoBtn').addEventListener('click', () => {
+  document.getElementById('fileInput').click();
+});
+document.getElementById('fileInput').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  captureCircle.innerHTML = `<img src="${url}" alt="Your photo">`;
+  submitSelfie(file);
+});
+
+async function submitSelfie(blob) {
+  statusLine.classList.remove('error');
+  statusLine.textContent = 'Looking for you in the proofs…';
+  document.getElementById('takePhotoBtn').disabled = true;
+
+  try {
+    const result = await Kamero.guestFindMe(slug, blob);
+    if (result.status === 'no_face_found') {
+      statusLine.textContent = "Couldn't find a face — try again with good lighting and face the camera.";
+      statusLine.classList.add('error');
+      document.getElementById('takePhotoBtn').disabled = false;
+      return;
+    }
+    showResults(result.matches);
+  } catch (e) {
+    statusLine.textContent = 'Something went wrong: ' + e.message;
+    statusLine.classList.add('error');
+    document.getElementById('takePhotoBtn').disabled = false;
+  }
+}
+
+function showResults(matches) {
+  currentMatches = matches;
+  document.getElementById('captureStage').style.display = 'none';
+  const section = document.getElementById('resultsSection');
+  section.style.display = 'block';
+  document.getElementById('matchCount').textContent = matches.length;
+  document.getElementById('matchPlural').textContent = matches.length === 1 ? '' : 's';
+
+  const grid = document.getElementById('proofGrid');
+  grid.innerHTML = '';
+  document.getElementById('emptyResults').style.display = matches.length === 0 ? 'block' : 'none';
+
+  matches.forEach((m, i) => {
+    const div = document.createElement('div');
+    div.className = 'proof';
+    div.style.animationDelay = `${Math.min(i * 0.06, 1.2)}s`;
+    // v2: thumb_url is a direct S3/R2 URL — no server proxy needed
+    div.innerHTML = `
+      <img src="${m.thumb_url}" loading="lazy" alt="">
+      <span class="sim-badge">${Math.round(m.similarity * 100)}%</span>
+    `;
+    div.addEventListener('click', () => openLightbox(i));
+    grid.appendChild(div);
+  });
+}
+
+function openLightbox(index) {
+  const m = currentMatches[index];
+  const lb = document.getElementById('lightbox');
+  // full_url is a direct S3/R2 URL
+  document.getElementById('lightboxImg').src = m.full_url;
+  document.getElementById('downloadBtn').href = m.full_url;
+  document.getElementById('downloadBtn').download = m.original_name || 'photo.jpg';
+  lb.style.display = 'flex';
+}
+document.getElementById('closeLightbox').addEventListener('click', () => {
+  document.getElementById('lightbox').style.display = 'none';
+});
+document.getElementById('tryAgainBtn').addEventListener('click', () => {
+  location.reload();
+});
+
+init();
+</script>
+</body>
+</html>

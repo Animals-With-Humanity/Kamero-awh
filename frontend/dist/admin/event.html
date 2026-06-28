@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Event — Kamero Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/tokens.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: var(--space-5) 0; border-bottom: 1px solid var(--line);
+  }
+  .topbar a.back { color: var(--stone-light); font-size: 14px; }
+  main { padding: var(--space-6) 0 var(--space-8); display: grid; grid-template-columns: 1fr 320px; gap: var(--space-6); }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+
+  .dropzone {
+    border: 2px dashed var(--line);
+    border-radius: var(--radius-lg);
+    padding: var(--space-7);
+    text-align: center;
+    color: var(--stone-light);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+    margin-bottom: var(--space-5);
+  }
+  .dropzone.drag-over { border-color: var(--accent); background: rgba(232,84,44,0.05); }
+  .dropzone strong { color: var(--paper); }
+
+  .progress-row { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); }
+  .progress-bar-track { flex: 1; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .progress-bar-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.3s ease; }
+
+  .photo-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: var(--space-2);
+  }
+  .photo-thumb {
+    aspect-ratio: 1;
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    position: relative;
+    background: var(--surface-raised);
+  }
+  .photo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .face-badge {
+    position: absolute; bottom: 4px; right: 4px;
+    background: rgba(22,19,18,0.85);
+    color: var(--paper);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+  .face-badge.zero { color: var(--stone); }
+
+  .side-card { margin-bottom: var(--space-5); }
+  .side-card h4 { font-size: 0.95rem; color: var(--stone-light); margin-bottom: var(--space-3); font-weight: 600; }
+  #qrcode { display: flex; justify-content: center; margin: var(--space-4) 0; background: var(--paper); padding: var(--space-3); border-radius: var(--radius-md); }
+  .link-row { display: flex; gap: var(--space-2); }
+  .link-row input { flex: 1; font-family: var(--font-mono); font-size: 12px; }
+
+  .stat-row { display: flex; justify-content: space-between; padding: var(--space-2) 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .stat-row:last-child { border-bottom: none; }
+  .stat-row .val { font-family: var(--font-mono); color: var(--stone-light); }
+
+  .danger-zone { margin-top: var(--space-6); }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="topbar">
+    <h2 id="eventName">Loading…</h2>
+    <a href="/admin" class="back">← all events</a>
+  </div>
+
+  <main>
+    <div>
+      <div class="dropzone" id="dropzone">
+        <strong>Drop photos here</strong> or click to upload<br>
+        <span class="mono" style="font-size:12px;">JPG, PNG, WEBP · up to 25MB each</span>
+        <input type="file" id="fileInput" multiple accept=".jpg,.jpeg,.png,.webp" style="display:none;">
+      </div>
+      <div id="progressArea" style="display:none;">
+        <div class="progress-row">
+          <span class="mono" id="progressLabel">Uploading…</span>
+          <div class="progress-bar-track"><div class="progress-bar-fill" id="progressFill"></div></div>
+        </div>
+      </div>
+
+      <div id="photoGrid" class="photo-grid"></div>
+    </div>
+
+    <div>
+      <div class="card side-card">
+        <h4>Face indexing</h4>
+        <div class="stat-row"><span>Photos</span><span class="val" id="statTotal">0</span></div>
+        <div class="stat-row"><span>Processed</span><span class="val" id="statProcessed">0</span></div>
+        <div class="stat-row"><span>Faces found</span><span class="val" id="statFaces">0</span></div>
+        <div style="margin-top: var(--space-4);">
+          <button class="btn btn-primary" id="processBtn" style="width:100%;">Run face indexing</button>
+        </div>
+        <div id="jobStatus" class="mono" style="margin-top: var(--space-3); font-size: 12px; display:none;"></div>
+      </div>
+
+      <div class="card side-card">
+        <h4>Guest link</h4>
+        <div id="qrcode"></div>
+        <div class="link-row">
+          <input type="text" id="guestLinkInput" readonly>
+          <button class="btn btn-ghost" id="copyLinkBtn">Copy</button>
+        </div>
+      </div>
+
+      <div class="card danger-zone">
+        <h4 style="color: var(--accent);">Delete event</h4>
+        <p style="font-size: 13px; color: var(--stone); margin: 0 0 var(--space-3);">Removes all photos and face data permanently.</p>
+        <button class="btn btn-ghost" id="deleteEventBtn" style="border-color: var(--accent); color: var(--accent);">Delete this event</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="/js/api.js"></script>
+<script>
+const params = new URLSearchParams(window.location.search);
+const slug = params.get('slug');
+if (!Kamero.getAdminPassword()) window.location.href = '/admin';
+if (!slug) window.location.href = '/admin';
+
+let pollTimer = null;
+
+async function init() {
+  const event = await Kamero.adminGetEvent(slug).catch(() => null);
+  if (!event) { window.location.href = '/admin'; return; }
+  document.getElementById('eventName').textContent = event.name;
+  document.title = event.name + ' — Kamero Admin';
+
+  const link = await Kamero.adminGuestLink(slug);
+  document.getElementById('guestLinkInput').value = link.url;
+  new QRCode(document.getElementById('qrcode'), {
+    text: link.url, width: 160, height: 160,
+    colorDark: '#161312', colorLight: '#FAF7F2',
+  });
+
+  await refreshPhotos();
+}
+
+async function refreshPhotos() {
+  const photos = await Kamero.adminListPhotos(slug);
+  const grid = document.getElementById('photoGrid');
+  grid.innerHTML = '';
+  let processedCount = 0, faceTotal = 0;
+  for (const p of photos) {
+    if (p.processed) processedCount++;
+    faceTotal += p.face_count;
+    const div = document.createElement('div');
+    div.className = 'photo-thumb';
+    const thumbSrc = p.thumb_filename
+      ? `/api/guest/events/${slug}/photo/${p.id}/thumb`
+      : `/api/guest/events/${slug}/photo/${p.id}/full`;
+    div.innerHTML = `
+      <img src="${thumbSrc}" loading="lazy" alt="">
+      <span class="face-badge ${p.face_count === 0 && p.processed ? 'zero' : ''}">${p.processed ? p.face_count + ' face' + (p.face_count===1?'':'s') : '…'}</span>
+    `;
+    grid.appendChild(div);
+  }
+  document.getElementById('statTotal').textContent = photos.length;
+  document.getElementById('statProcessed').textContent = processedCount;
+  document.getElementById('statFaces').textContent = faceTotal;
+}
+
+document.getElementById('dropzone').addEventListener('click', () => document.getElementById('fileInput').click());
+document.getElementById('fileInput').addEventListener('change', (e) => handleFiles(e.target.files));
+
+const dz = document.getElementById('dropzone');
+dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('drag-over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+dz.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dz.classList.remove('drag-over');
+  handleFiles(e.dataTransfer.files);
+});
+
+async function handleFiles(fileList) {
+  const files = Array.from(fileList);
+  if (files.length === 0) return;
+  const progressArea = document.getElementById('progressArea');
+  const fill = document.getElementById('progressFill');
+  const label = document.getElementById('progressLabel');
+  progressArea.style.display = 'block';
+  label.textContent = `Uploading ${files.length} photo${files.length===1?'':'s'}…`;
+
+  // Chunk uploads to avoid one giant request for very large batches
+  const CHUNK = 40;
+  for (let i = 0; i < files.length; i += CHUNK) {
+    const chunk = files.slice(i, i + CHUNK);
+    await Kamero.adminUploadPhotos(slug, chunk, (frac) => {
+      const overall = (i + frac * chunk.length) / files.length;
+      fill.style.width = `${Math.round(overall * 100)}%`;
+    });
+  }
+  label.textContent = 'Upload complete.';
+  setTimeout(() => { progressArea.style.display = 'none'; fill.style.width = '0%'; }, 1500);
+  await refreshPhotos();
+}
+
+document.getElementById('processBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('processBtn');
+  btn.disabled = true;
+  btn.textContent = 'Starting…';
+  try {
+    const job = await Kamero.adminTriggerProcessing(slug);
+    pollJob(job.id);
+  } catch (e) {
+    alert('Could not start processing: ' + e.message);
+    btn.disabled = false;
+    btn.textContent = 'Run face indexing';
+  }
+});
+
+function pollJob(jobId) {
+  const statusEl = document.getElementById('jobStatus');
+  statusEl.style.display = 'block';
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(async () => {
+    const job = await Kamero.adminJobStatus(slug, jobId);
+    statusEl.textContent = `${job.status} — ${job.completed}/${job.total}`;
+    if (job.status === 'done' || job.status === 'error') {
+      clearInterval(pollTimer);
+      const btn = document.getElementById('processBtn');
+      btn.disabled = false;
+      btn.textContent = 'Run face indexing';
+      if (job.status === 'error') statusEl.textContent = 'Error: ' + job.error_message;
+      await refreshPhotos();
+    }
+  }, 1500);
+}
+
+document.getElementById('copyLinkBtn').addEventListener('click', () => {
+  const input = document.getElementById('guestLinkInput');
+  navigator.clipboard.writeText(input.value);
+  const btn = document.getElementById('copyLinkBtn');
+  const orig = btn.textContent;
+  btn.textContent = 'Copied!';
+  setTimeout(() => btn.textContent = orig, 1200);
+});
+
+document.getElementById('deleteEventBtn').addEventListener('click', async () => {
+  if (!confirm('Delete this event and all its photos permanently?')) return;
+  await Kamero.adminDeleteEvent(slug);
+  window.location.href = '/admin';
+});
+
+init();
+</script>
+</body>
+</html>

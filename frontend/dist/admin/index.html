@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kamero Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/tokens.css">
+<style>
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-5) 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .topbar h2 { font-size: 1.4rem; }
+  .topbar a.home { color: var(--stone-light); font-size: 14px; }
+
+  main { padding: var(--space-6) 0 var(--space-8); }
+
+  #loginScreen {
+    max-width: 380px;
+    margin: 18vh auto;
+  }
+  #loginScreen .card { text-align: left; }
+  #loginScreen h3 { margin-bottom: var(--space-4); }
+  #loginScreen .error { color: var(--accent); font-size: 13px; margin-top: var(--space-2); display: none; }
+
+  .new-event-row {
+    display: flex;
+    gap: var(--space-3);
+    margin-bottom: var(--space-6);
+  }
+  .new-event-row input { flex: 1; }
+
+  .event-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: var(--space-4);
+  }
+  .event-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: var(--space-4);
+    cursor: pointer;
+    transition: border-color 0.15s ease;
+  }
+  .event-card:hover { border-color: var(--accent); }
+  .event-card h3 { font-size: 1.15rem; margin-bottom: var(--space-1); }
+  .event-card .meta {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: var(--stone);
+    margin-top: var(--space-3);
+  }
+  .empty-state {
+    text-align: center;
+    padding: var(--space-8) 0;
+    color: var(--stone);
+  }
+</style>
+</head>
+<body>
+
+<div id="loginScreen" class="container">
+  <div class="card">
+    <h3>Admin access</h3>
+    <label for="pw">Password</label>
+    <input type="text" id="pw" placeholder="••••••••" style="-webkit-text-security: disc;">
+    <div class="error" id="loginError">Wrong password.</div>
+    <div style="margin-top: var(--space-4);">
+      <button class="btn btn-primary" id="loginBtn" style="width:100%;">Log in</button>
+    </div>
+  </div>
+</div>
+
+<div id="dashboard" class="container" style="display:none;">
+  <div class="topbar">
+    <h2>Your events</h2>
+    <a href="/" class="home">← home</a>
+  </div>
+  <main>
+    <div class="new-event-row">
+      <input type="text" id="newEventName" placeholder="Event name, e.g. Aanya's Wedding">
+      <button class="btn btn-primary" id="createEventBtn">Create event</button>
+    </div>
+    <div id="eventGrid" class="event-grid"></div>
+    <div id="emptyState" class="empty-state" style="display:none;">
+      No events yet. Create your first one above.
+    </div>
+  </main>
+</div>
+
+<script src="/js/api.js"></script>
+<script>
+const loginScreen = document.getElementById('loginScreen');
+const dashboard = document.getElementById('dashboard');
+
+function tryShowDashboard() {
+  if (Kamero.getAdminPassword()) {
+    loginScreen.style.display = 'none';
+    dashboard.style.display = 'block';
+    loadEvents();
+  }
+}
+
+document.getElementById('loginBtn').addEventListener('click', async () => {
+  const pw = document.getElementById('pw').value;
+  Kamero.setAdminPassword(pw);
+  try {
+    await Kamero.adminListEvents();
+    tryShowDashboard();
+  } catch (e) {
+    document.getElementById('loginError').style.display = 'block';
+    Kamero.setAdminPassword(null);
+  }
+});
+document.getElementById('pw').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') document.getElementById('loginBtn').click();
+});
+
+document.getElementById('createEventBtn').addEventListener('click', async () => {
+  const name = document.getElementById('newEventName').value.trim();
+  if (!name) return;
+  const btn = document.getElementById('createEventBtn');
+  btn.disabled = true;
+  try {
+    const event = await Kamero.adminCreateEvent(name);
+    window.location.href = `/admin/event.html?slug=${event.slug}`;
+  } catch (e) {
+    alert('Could not create event: ' + e.message);
+    btn.disabled = false;
+  }
+});
+
+async function loadEvents() {
+  const grid = document.getElementById('eventGrid');
+  const empty = document.getElementById('emptyState');
+  grid.innerHTML = '';
+  const events = await Kamero.adminListEvents();
+  if (events.length === 0) {
+    empty.style.display = 'block';
+    return;
+  }
+  empty.style.display = 'none';
+  for (const ev of events) {
+    const card = document.createElement('div');
+    card.className = 'event-card';
+    card.innerHTML = `
+      <h3>${Kamero.escapeHtml(ev.name)}</h3>
+      <div class="meta">${ev.photo_count} photo${ev.photo_count === 1 ? '' : 's'} · ${new Date(ev.created_at).toLocaleDateString()}</div>
+    `;
+    card.addEventListener('click', () => {
+      window.location.href = `/admin/event.html?slug=${ev.slug}`;
+    });
+    grid.appendChild(card);
+  }
+}
+
+tryShowDashboard();
+</script>
+</body>
+</html>

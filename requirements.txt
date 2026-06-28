@@ -1,0 +1,21 @@
+fastapi==0.111.0
+uvicorn[standard]==0.30.1
+sqlalchemy==2.0.30
+python-multipart==0.0.9
+pydantic==2.7.4
+python-dotenv==1.0.1
+
+# Firestore (when DATABASE_BACKEND=firestore)
+google-cloud-firestore==2.16.0
+
+# PostgreSQL driver (when DATABASE_BACKEND=postgres)
+psycopg2-binary==2.9.9
+
+# Qdrant client (ANN search)
+qdrant-client==1.9.1
+
+# Face embedding for selfies (CPU — single face, fast)
+insightface==0.7.3
+onnxruntime==1.18.0
+opencv-python-headless==4.10.0.84
+numpy==1.26.4

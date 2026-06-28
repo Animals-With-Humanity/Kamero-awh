@@ -1,0 +1,8 @@
+venv/
+.env
+.env.example
+*.db
+*-firebase-adminsdk-*.json
+__pycache__/
+fly.toml
+dev.sh
